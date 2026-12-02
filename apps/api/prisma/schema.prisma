@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  username        String         @unique
+  name            String
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  bio             String         @default("")
+  location        String         @default("")
+  avatarVersion   Int            @default(0)
+  tokenVersion    Int            @default(0)
+  createdAt       DateTime       @default(now())
+  avatar          Avatar?
+  tokens          EmailToken[]
+  questions       Question[]
+  answers         Answer[]
+  questionVotes   QuestionVote[]
+  answerVotes     AnswerVote[]
+}
+
+model Avatar {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data      Bytes
+  mimeType  String
+  updatedAt DateTime @updatedAt
+}
+
+enum TokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model EmailToken {
+  id        String       @id @default(uuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, purpose])
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  slug        String     @unique
+  name        String
+  description String     @default("")
+  position    Int        @default(0)
+  questions   Question[]
+}
+
+model Question {
+  id               String         @id @default(uuid())
+  title            String
+  body             String         @default("")
+  categoryId       String
+  category         Category       @relation(fields: [categoryId], references: [id])
+  authorId         String
+  author           User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  score            Int            @default(0)
+  answerCount      Int            @default(0)
+  acceptedAnswerId String?        @unique
+  acceptedAnswer   Answer?        @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id], onDelete: SetNull)
+  answers          Answer[]       @relation("QuestionAnswers")
+  votes            QuestionVote[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  /** Set only when the author edits the content (votes and accepts also touch updatedAt). */
+  editedAt         DateTime?
+
+  @@index([categoryId, createdAt])
+  @@index([createdAt])
+  @@index([score])
+  @@index([authorId])
+}
+
+model Answer {
+  id         String       @id @default(uuid())
+  body       String
+  questionId String
+  question   Question     @relation("QuestionAnswers", fields: [questionId], references: [id], onDelete: Cascade)
+  acceptedOn Question?    @relation("AcceptedAnswer")
+  authorId   String
+  author     User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  score      Int          @default(0)
+  votes      AnswerVote[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  editedAt   DateTime?
+
+  @@index([questionId, score])
+  @@index([authorId])
+}
+
+model QuestionVote {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  value      Int
+
+  @@id([userId, questionId])
+}
+
+model AnswerVote {
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answerId String
+  answer   Answer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  value    Int
+
+  @@id([userId, answerId])
+}
