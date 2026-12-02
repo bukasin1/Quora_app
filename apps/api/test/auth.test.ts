@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { app, registerUser, tokenFromLatestEmail } from './helpers';
+import { app, registerUser, tokenFromLatestEmail, waitForEmail } from './helpers';
 
 describe('auth', () => {
   it('registers, starts a session and never exposes the password hash', async () => {
@@ -70,6 +70,7 @@ describe('auth', () => {
       .post('/api/auth/forgot-password')
       .send({ email: 'nobody@example.com' })
       .expect(204);
+    await waitForEmail(input.email, /Reset/);
     const token = tokenFromLatestEmail(input.email);
 
     await request(app)

@@ -3,11 +3,18 @@ import { expect, test, type Page } from '@playwright/test';
 const PASSWORD = 'Password123';
 const unique = Date.now().toString(36);
 
-async function latestEmailLink(page: Page, to: string) {
-  const res = await page.request.get(`/api/dev/outbox?to=${encodeURIComponent(to)}`);
-  const { items } = (await res.json()) as { items: { link: string }[] };
-  expect(items.length).toBeGreaterThan(0);
-  return new URL(items[0]!.link).pathname + new URL(items[0]!.link).search;
+async function latestEmailLink(page: Page, to: string, path: string) {
+  let link = '';
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/dev/outbox?to=${encodeURIComponent(to)}`);
+      const { items } = (await res.json()) as { items: { link: string }[] };
+      const url = items[0] ? new URL(items[0].link) : null;
+      link = url?.pathname === path ? url.pathname + url.search : '';
+      return link;
+    })
+    .not.toBe('');
+  return link;
 }
 
 test('visitor browses, searches and filters questions', async ({ page }) => {
@@ -49,7 +56,7 @@ test('new member verifies email, asks, answers, votes and accepts', async ({ pag
   await test.step('posting is blocked until the email is confirmed', async () => {
     await page.goto('/ask');
     await expect(page.getByRole('alert').filter({ hasText: 'Confirm your email' })).toBeVisible();
-    await page.goto(await latestEmailLink(page, email));
+    await page.goto(await latestEmailLink(page, email, '/verify-email'));
     await expect(page.getByRole('heading', { name: 'Email confirmed' })).toBeVisible();
   });
 
@@ -129,7 +136,7 @@ test('forgot password flow resets the password', async ({ page }) => {
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
-  await page.goto(await latestEmailLink(page, email));
+  await page.goto(await latestEmailLink(page, email, '/reset-password'));
   await page.getByLabel('New password').fill('BrandNew123');
   await page.getByLabel('Confirm password').fill('BrandNew124');
   await page.getByRole('button', { name: 'Update password' }).click();

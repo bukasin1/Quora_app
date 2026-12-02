@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { readOutbox } from '../src/lib/mailer';
@@ -28,6 +29,13 @@ export async function registerUser(opts: { verified?: boolean } = {}) {
 }
 
 /** Pulls the token out of the newest email sent to an address. */
+export async function waitForEmail(email: string, subject: RegExp) {
+  await vi.waitFor(() => {
+    if (!subject.test(readOutbox(email)[0]?.subject ?? ''))
+      throw new Error(`No email for ${email}`);
+  });
+}
+
 export function tokenFromLatestEmail(email: string) {
   const mail = readOutbox(email)[0];
   if (!mail?.link) throw new Error(`No email for ${email}`);

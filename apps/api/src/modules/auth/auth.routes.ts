@@ -9,6 +9,7 @@ import {
   tokenSchema,
 } from '@quorum/shared';
 import { prisma } from '../../lib/prisma';
+import { logger } from '../../lib/logger';
 import { body } from '../../middleware/validate';
 import { auth, requireAuth } from '../../middleware/auth';
 import { badRequest, conflict, unauthorized } from '../../lib/errors';
@@ -114,8 +115,13 @@ authRouter.post('/resend-verification', requireAuth, async (req, res) => {
 authRouter.post('/forgot-password', async (req, res) => {
   const { email } = body(req, forgotPasswordSchema);
   const user = await prisma.user.findUnique({ where: { email } });
-  if (user) await sendPasswordResetEmail(user);
   res.status(204).end();
+  // Sent after replying so response time does not reveal whether the account exists.
+  if (user) {
+    sendPasswordResetEmail(user).catch((err: unknown) =>
+      logger.error({ err }, 'password reset email failed'),
+    );
+  }
 });
 
 authRouter.post('/reset-password', async (req, res) => {
