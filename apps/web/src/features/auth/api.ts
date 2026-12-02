@@ -35,14 +35,13 @@ export function useUser(): SessionUser {
   return data;
 }
 
-function useSessionMutation<TInput>(path: string, opts: { resetCache?: boolean } = {}) {
+function useSessionMutation<TInput>(path: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: TInput) => api.post<{ user: SessionUser }>(path, input),
     onSuccess: ({ user }) => {
       // Viewer-specific data (e.g. your votes) must not leak between accounts.
-      if (opts.resetCache !== false)
-        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
       queryClient.setQueryData(sessionKey, user);
     },
   });
@@ -50,8 +49,15 @@ function useSessionMutation<TInput>(path: string, opts: { resetCache?: boolean }
 
 export const useLogin = () => useSessionMutation<LoginInput>('/auth/login');
 export const useRegister = () => useSessionMutation<RegisterInput>('/auth/register');
-export const useVerifyEmail = () =>
-  useSessionMutation<{ token: string }>('/auth/verify-email', { resetCache: false });
+// Verification does not sign in, and the link may be opened where another account is signed in.
+export const useVerifyEmail = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { token: string }) =>
+      api.post<{ user: SessionUser }>('/auth/verify-email', input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKey }),
+  });
+};
 export const useResetPassword = () =>
   useSessionMutation<ResetPasswordInput>('/auth/reset-password');
 
