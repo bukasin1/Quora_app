@@ -14,7 +14,10 @@ export function RequireAuth() {
 
 export function RedirectIfAuthenticated() {
   const { data: user, isPending } = useSession();
+  const location = useLocation();
   if (isPending) return <LoadingState />;
-  if (user) return <Navigate to="/" replace />;
+  // Signing in re-renders this guard first, so it owns the return to the protected page.
+  if (user)
+    return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />;
   return <Outlet />;
 }

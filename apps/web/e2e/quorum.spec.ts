@@ -179,3 +179,28 @@ test('settings: profile and avatar upload', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByRole('button', { name: 'Account menu' }).locator('img')).toHaveCount(0);
 });
+
+test('a session revoked elsewhere returns to sign-in, then back to the page', async ({
+  page,
+  browser,
+}) => {
+  const email = `revoke${unique}@example.com`;
+  await page.request.post('/api/auth/register', {
+    data: { name: 'Revoke Me', username: `rv_${unique}`.slice(0, 20), email, password: PASSWORD },
+  });
+  await page.goto('/settings');
+  await expect(page.getByLabel('Location')).toBeVisible();
+
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  await other.request.post('/api/auth/login', { data: { email, password: PASSWORD } });
+  await other.request.post('/api/auth/logout-all');
+  await other.close();
+
+  await page.getByLabel('Location').fill('Abuja');
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
